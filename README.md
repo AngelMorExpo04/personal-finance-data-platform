@@ -1,6 +1,6 @@
 # Gestor de Gastos Personales con Categorización por IA
 
-[![CI](https://github.com/AngelMorExpo04/WEB-BANCO/actions/workflows/ci.yml/badge.svg)](https://github.com/AngelMorExpo04/WEB-BANCO/actions/workflows/ci.yml)
+[![CI](https://github.com/AngelMorExpo04/personal-finance-data-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/AngelMorExpo04/personal-finance-data-platform/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL%2016-pgvector-4169E1?logo=postgresql&logoColor=white)
 ![dbt](https://img.shields.io/badge/dbt--postgres-ELT-FF694B?logo=dbt&logoColor=white)
@@ -77,8 +77,8 @@ El repositorio incluye un dataset sintético reproducible de **125 movimientos b
 ### Paso 1. Clonar y levantar todo con un solo comando
 
 ```bash
-git clone https://github.com/AngelMorExpo04/WEB-BANCO.git
-cd WEB-BANCO
+git clone https://github.com/AngelMorExpo04/personal-finance-data-platform.git
+cd personal-finance-data-platform
 cp .env.example .env
 docker compose up --build -d
 ```
