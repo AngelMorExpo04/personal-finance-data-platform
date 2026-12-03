@@ -1,0 +1,24 @@
+# ==============================================================================
+# Imagen del servicio Dagster (Fase 3: orquestación, sensor de inbox/ y schedule)
+# ==============================================================================
+FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    DAGSTER_HOME=/opt/dagster/dagster_home
+
+WORKDIR /app
+
+COPY pyproject.toml README.md ./
+COPY src/ ./src/
+COPY orchestration/ ./orchestration/
+
+# Instalamos el paquete base + Dagster (webserver y daemon)
+RUN pip install --upgrade pip && pip install ".[orchestration]" && mkdir -p /opt/dagster/dagster_home
+
+EXPOSE 3000
+
+# `dagster dev` levanta tanto el webserver (UI en :3000) como el daemon
+# encargado de ejecutar los sensores y schedules automáticamente.
+CMD ["dagster", "dev", "-h", "0.0.0.0", "-p", "3000", "-m", "orchestration.definitions"]

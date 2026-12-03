@@ -1,0 +1,26 @@
+# ==============================================================================
+# Imagen del dashboard Streamlit (con soporte integrado para dbt e ingesta)
+# ==============================================================================
+FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1
+
+WORKDIR /app
+
+COPY pyproject.toml README.md ./
+COPY src/ ./src/
+COPY dashboard/ ./dashboard/
+COPY dbt/ ./dbt/
+
+# Instalamos en modo editable (-e) + dbt-postgres para que:
+# 1. Los cambios en ./src y ./dashboard montados por volumen se reflejen sin rebuild.
+# 2. El botón "Actualizar analítica (dbt build)" funcione directamente desde la UI.
+RUN pip install --upgrade pip \
+    && pip install -e ".[dashboard]" \
+    && pip install "dbt-postgres>=1.8.0,<2.0.0"
+
+EXPOSE 8501
+
+CMD ["streamlit", "run", "dashboard/app.py", "--server.address=0.0.0.0", "--server.port=8501"]

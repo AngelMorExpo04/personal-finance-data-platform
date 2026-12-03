@@ -1,0 +1,58 @@
+# ==============================================================================
+# Privacidad: NUNCA versionar datos bancarios reales ni credenciales
+# ==============================================================================
+inbox/*
+!inbox/.gitkeep
+backups/
+.env
+
+# Volúmenes y datos locales de Docker
+pgdata/
+
+# Artefactos generados por dbt
+dbt/target/
+dbt/logs/
+dbt/dbt_packages/
+dbt/.user.yml
+
+# ==============================================================================
+# Python y entornos virtuales
+# ==============================================================================
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+dist/
+build/
+.coverage
+htmlcov/
+
+# ==============================================================================
+# LaTeX (ficheros temporales de compilación; sí conservamos .tex y .pdf)
+# ==============================================================================
+*.aux
+*.log
+*.out
+*.toc
+*.lof
+*.lot
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.nav
+*.snm
+*.vrb
+
+# ==============================================================================
+# Sistema operativo e IDE
+# ==============================================================================
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

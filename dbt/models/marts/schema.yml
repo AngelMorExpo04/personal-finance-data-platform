@@ -1,0 +1,67 @@
+version: 2
+
+models:
+  - name: mart_monthly_cashflow
+    description: "Ingresos, gastos, ahorro neto mensual, tasa de ahorro y ahorro acumulado."
+    columns:
+      - name: month_start
+        tests: [unique, not_null]
+      - name: total_income
+        tests: [not_null]
+      - name: total_spent
+        tests: [not_null]
+      - name: net_savings
+        tests: [not_null]
+
+  - name: mart_monthly_category_spend
+    description: "Gasto mensual por categoría con comparativa intermensual y media histórica."
+    columns:
+      - name: spend_key
+        tests: [unique, not_null]
+      - name: month_start
+        tests: [not_null]
+      - name: category_name
+        tests: [not_null]
+      - name: total_spent
+        tests: [not_null]
+
+  - name: mart_subscriptions
+    description: "Suscripciones y pagos recurrentes mensuales detectados automáticamente."
+    columns:
+      - name: merchant_name
+        tests: [unique, not_null]
+      - name: avg_amount
+        tests: [not_null]
+
+  - name: mart_anomalies
+    description: "Gastos anómalos detectados por z-score y/o rango intercuartílico."
+    columns:
+      - name: raw_transaction_id
+        tests: [unique, not_null]
+      - name: anomaly_reason
+        tests:
+          - not_null
+          - accepted_values:
+              values: ["z_score", "iqr", "both"]
+
+  - name: mart_budget_status
+    description: "Seguimiento mensual de presupuestos y alertas por categoría."
+    columns:
+      - name: budget_month_key
+        tests: [unique, not_null]
+      - name: alert_status
+        tests:
+          - not_null
+          - accepted_values:
+              values: ["ok", "warning", "exceeded"]
+
+  - name: mart_spending_patterns
+    description: "Patrones de gasto por día de la semana y época del curso."
+    columns:
+      - name: pattern_key
+        tests: [unique, not_null]
+      - name: academic_period
+        tests:
+          - not_null
+          - accepted_values:
+              values: ["examenes", "vacaciones", "lectivo"]

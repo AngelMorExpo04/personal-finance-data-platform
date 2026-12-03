@@ -1,0 +1,33 @@
+version: 2
+
+models:
+  - name: stg_transactions
+    description: "Vista limpia y enriquecida de todos los movimientos bancarios."
+    columns:
+      - name: raw_transaction_id
+        tests:
+          - unique
+          - not_null
+      - name: transaction_hash
+        tests:
+          - unique
+          - not_null
+      - name: transaction_date
+        tests:
+          - not_null
+      - name: merchant_name
+        tests:
+          - not_null
+      - name: category_name
+        tests:
+          - not_null
+      - name: movement_type
+        tests:
+          - not_null
+          - accepted_values:
+              values: ["expense", "income"]
+      - name: academic_period
+        tests:
+          - not_null
+          - accepted_values:
+              values: ["examenes", "vacaciones", "lectivo"]

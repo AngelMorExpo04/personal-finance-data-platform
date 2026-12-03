@@ -1,0 +1,17 @@
+# ==============================================================================
+# Imagen del servicio dbt (Fase 4: capas staging, marts y tests de calidad)
+# ==============================================================================
+FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1
+
+WORKDIR /app/dbt
+
+RUN pip install --upgrade pip && pip install "dbt-postgres>=1.8.0,<2.0.0"
+
+COPY dbt/ ./
+
+ENTRYPOINT ["dbt"]
+CMD ["build", "--profiles-dir", "."]

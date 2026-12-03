@@ -1,0 +1,152 @@
+# ==============================================================================
+# Docker Compose — Fases 1, 2 y 3
+# Servicios:
+#   * db        : PostgreSQL 16 con la extensión pgvector.
+#   * pipeline  : Ingesta ETL de CSV bancarios (Fase 1).
+#   * dashboard : Interfaz Streamlit para la cola de revisión (Fase 2).
+#   * dagster   : Webserver (:3000) + daemon para sensores y schedules (Fase 3).
+#   * ntfy      : (Opcional, profile "ntfy") notificaciones push autoalojadas.
+# ==============================================================================
+
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    container_name: gastos_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-gastos_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-gastos_pass_local}
+      POSTGRES_DB: ${POSTGRES_DB:-gastos_db}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./sql/01_init_schema.sql:/docker-entrypoint-initdb.d/01_init_schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-gastos_user} -d ${POSTGRES_DB:-gastos_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  pipeline:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: gastos_pipeline
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-gastos_user}:${POSTGRES_PASSWORD:-gastos_pass_local}@db:5432/${POSTGRES_DB:-gastos_db}
+      DEFAULT_BANK_PARSER: ${DEFAULT_BANK_PARSER:-generic_es}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    volumes:
+      - ./inbox:/app/inbox
+      - ./data/sample:/app/data/sample:ro
+    command: ["--file", "/app/data/sample/movimientos_sinteticos_2026_01.csv", "--parser", "generic_es"]
+
+  dashboard:
+    build:
+      context: .
+      dockerfile: Dockerfile.dashboard
+    container_name: gastos_dashboard
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-gastos_user}:${POSTGRES_PASSWORD:-gastos_pass_local}@db:5432/${POSTGRES_DB:-gastos_db}
+      POSTGRES_HOST: db
+      POSTGRES_PORT: 5432
+      POSTGRES_USER: ${POSTGRES_USER:-gastos_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-gastos_pass_local}
+      POSTGRES_DB: ${POSTGRES_DB:-gastos_db}
+      INBOX_DIR: /app/inbox
+      DEFAULT_BANK_PARSER: ${DEFAULT_BANK_PARSER:-generic_es}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    ports:
+      - "8501:8501"
+    volumes:
+      - ./dashboard:/app/dashboard:ro
+      - ./src:/app/src:ro
+      - ./dbt:/app/dbt
+      - ./inbox:/app/inbox
+
+  dbt:
+    build:
+      context: .
+      dockerfile: Dockerfile.dbt
+    container_name: gastos_dbt
+    depends_on:
+      db:
+        condition: service_healthy
+      pipeline:
+        condition: service_completed_successfully
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_PORT: 5432
+      POSTGRES_USER: ${POSTGRES_USER:-gastos_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-gastos_pass_local}
+      POSTGRES_DB: ${POSTGRES_DB:-gastos_db}
+    volumes:
+      - ./dbt:/app/dbt
+    command: ["build", "--profiles-dir", "."]
+
+  dagster:
+    build:
+      context: .
+      dockerfile: Dockerfile.dagster
+    container_name: gastos_dagster
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-gastos_user}:${POSTGRES_PASSWORD:-gastos_pass_local}@db:5432/${POSTGRES_DB:-gastos_db}
+      INBOX_DIR: /app/inbox
+      DEFAULT_BANK_PARSER: ${DEFAULT_BANK_PARSER:-generic_es}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_USE_TLS: ${SMTP_USE_TLS:-true}
+      NOTIFY_EMAIL_TO: ${NOTIFY_EMAIL_TO:-}
+      NTFY_URL: ${NTFY_URL:-}
+      NTFY_TOPIC: ${NTFY_TOPIC:-gastos-personales}
+      NOTIFY_DRY_RUN: ${NOTIFY_DRY_RUN:-true}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./inbox:/app/inbox
+      - dagster_home:/opt/dagster/dagster_home
+
+  # Servicio opcional de notificaciones push al móvil:
+  # se activa con `docker compose --profile ntfy up -d`
+  ntfy:
+    image: binwiederhier/ntfy:latest
+    container_name: gastos_ntfy
+    profiles: ["ntfy"]
+    restart: unless-stopped
+    command: serve
+    ports:
+      - "8085:80"
+
+  mcp:
+    build:
+      context: .
+      dockerfile: Dockerfile.mcp
+    container_name: gastos_mcp
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-gastos_user}:${POSTGRES_PASSWORD:-gastos_pass_local}@db:5432/${POSTGRES_DB:-gastos_db}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    ports:
+      - "8000:8000"
+
+volumes:
+  postgres_data:
+  dagster_home:

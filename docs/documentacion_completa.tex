@@ -1,0 +1,552 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-tabla]{babel}
+\usepackage{lmodern}
+\usepackage{amsmath}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{listings}
+\usepackage{hyperref}
+
+% Paleta sobria y profesional
+\definecolor{PrimaryBlue}{HTML}{1B365D}
+\definecolor{AccentBlue}{HTML}{2B6CB0}
+\definecolor{LightBg}{HTML}{F4F6F9}
+\definecolor{BorderGray}{HTML}{CBD5E0}
+\definecolor{CodeComment}{HTML}{4A5568}
+\definecolor{CodeString}{HTML}{2F855A}
+\definecolor{CodeKeyword}{HTML}{2B6CB0}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=PrimaryBlue,
+    urlcolor=AccentBlue,
+    pdftitle={Documentación Técnica Completa (Fases 1-5) - Gestor de Gastos Personales con IA},
+    pdfauthor={Ángel Moreno Expósito}
+}
+
+% Encabezados y pies de página
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textcolor{CodeComment}{Gestor de gastos personales con IA}}
+\fancyhead[R]{\small\textcolor{CodeComment}{Documentación técnica completa -- Fases 1 a 5}}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+% Configuración de bloques de código con soporte para tildes y ñ
+\lstset{
+    basicstyle=\ttfamily\footnotesize,
+    backgroundcolor=\color{LightBg},
+    frame=single,
+    rulecolor=\color{BorderGray},
+    breaklines=true,
+    tabsize=4,
+    showstringspaces=false,
+    keywordstyle=\color{CodeKeyword}\bfseries,
+    commentstyle=\color{CodeComment}\itshape,
+    stringstyle=\color{CodeString},
+    literate=
+        {á}{{\'a}}1 {é}{{\'e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ú}{{\'u}}1
+        {Á}{{\'A}}1 {É}{{\'E}}1 {Í}{{\'I}}1 {Ó}{{\'O}}1 {Ú}{{\'U}}1
+        {ñ}{{\~n}}1 {Ñ}{{\~N}}1 {€}{{\euro}}1 {º}{{\textordmasculine}}1
+}
+
+\newcommand{\code}[1]{\texttt{#1}}
+\setlength{\emergencystretch}{2.5em}
+\setlength{\headheight}{14pt}
+
+\begin{document}
+
+% ==============================================================================
+% PORTADA
+% ==============================================================================
+\begin{titlepage}
+    \centering
+    \vspace*{2.2cm}
+    {\large\textcolor{AccentBlue}{\textbf{PLATAFORMA DE DATOS DE FINANZAS PERSONALES}}}\\[0.4cm]
+    \rule{\textwidth}{1.5pt}\\[0.6cm]
+    {\Huge\bfseries\textcolor{PrimaryBlue}{Gestor de gastos personales con categorización por IA}}\\[0.4cm]
+    {\Large Documentación técnica completa: Fases 1 a 5}\\[0.25cm]
+    {\normalsize ETL, PostgreSQL + pgvector, IA, Dagster, dbt, Streamlit y MCP}\\[0.4cm]
+    \rule{\textwidth}{1.5pt}\\[1.6cm]
+
+    \begin{tabular}{rl}
+        \textbf{Autor:} & Ángel Moreno Expósito \\
+        \textbf{Alcance:} & Proyecto completo (Fases 1, 2, 3, 4 y 5 implementadas) \\
+        \textbf{Contexto:} & Herramienta local de uso diario y proyecto de portfolio (Cívica) \\
+        \textbf{Estado:} & Completado y verificado (51 tests + integración + regresión $\ge 95$ \%) \\
+    \end{tabular}
+
+    \vfill
+    {\small 100 \% local $\cdot$ Python 3.11+ $\cdot$ PostgreSQL + pgvector $\cdot$ Dagster $\cdot$ dbt $\cdot$ Streamlit $\cdot$ MCP}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ==============================================================================
+% 1. RESUMEN Y OBJETIVOS DE LA FASE 1
+% ==============================================================================
+\section{Resumen y objetivos de la Fase 1}
+
+Este documento recoge en detalle todo lo construido durante la \textbf{Fase 1} del proyecto \emph{Gestor de gastos personales con categorización por IA}. La plataforma nace con una premisa clara: poder analizar y categorizar los gastos bancarios propios de forma automática, pero \textbf{ejecutándolo todo en local}, sin entregar credenciales bancarias a aplicaciones de terceros y sin depender de APIs externas de pago.
+
+El objetivo de esta primera fase ha sido construir unos cimientos sólidos de ingeniería de datos sobre los que crecerán las fases siguientes (categorización semántica con embeddings, orquestación con Dagster, analítica con dbt y servidor MCP). En concreto, en esta fase se ha dejado completamente funcional:
+
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Infraestructura reproducible con Docker Compose:} contenedor de PostgreSQL 16 con la extensión \code{pgvector} preinstalada y contenedor Python para el pipeline ETL, levantables con un único comando (\code{docker compose up --build}).
+    \item \textbf{Modelo de datos completo en SQL:} cuatro esquemas lógicos (\code{raw}, \code{app}, \code{staging} y \code{marts}), todas las tablas de ingesta, categorización, embeddings vectoriales (\code{vector(384)} con índice HNSW), cola de revisión, presupuestos y observabilidad.
+    \item \textbf{Pipeline ETL modular en Python:} lectura de CSV bancarios con arquitectura extensible por entidad, normalización de comercios, validación tolerante a fallos con Pydantic, cálculo de hash SHA-256 anti-duplicados y carga transaccional idempotente con SQLAlchemy.
+    \item \textbf{Generador reproducible de datos sintéticos:} creación de extractos bancarios realistas españoles sin ningún dato real para el repositorio, las pruebas y la demo.
+    \item \textbf{Calidad automatizada:} 26 pruebas unitarias, 1 prueba de integración contra PostgreSQL, análisis estático con \code{ruff}, hooks de \code{pre-commit} y pipeline de CI en GitHub Actions.
+\end{itemize}
+
+% ==============================================================================
+% 2. ESTRUCTURA DEL REPOSITORIO Y PRIVACIDAD
+% ==============================================================================
+\section{Estructura del repositorio y privacidad}
+
+Desde el primer minuto se ha respetado la estructura definida en la especificación técnica y la regla de oro de privacidad: \textbf{ningún dato bancario real ni contraseña se versiona jamás en Git}.
+
+\begin{lstlisting}
+.
+|-- .github/workflows/ci.yml      # CI: Ruff + PostgreSQL + Pytest en cada push
+|-- .env.example                  # Plantilla de variables de entorno (sin secretos)
+|-- .gitignore                    # Ignora inbox/*, .env, backups/, .venv/, pgdata/
+|-- .pre-commit-config.yaml       # Comprobaciones automaticas antes de cada commit
+|-- Dockerfile                    # Imagen ligera Python 3.12 para el servicio pipeline
+|-- Dockerfile.dashboard          # Imagen Streamlit para analitica y revision (Fases 2 y 4)
+|-- Dockerfile.dagster            # Imagen Dagster webserver + daemon (Fase 3)
+|-- Dockerfile.dbt                # Imagen dbt-postgres para staging y marts (Fase 4)
+|-- Dockerfile.mcp                # Imagen servidor MCP oficial en Python (Fase 5)
+|-- docker-compose.yml            # Servicios db, pipeline, dbt, dashboard, dagster, mcp y ntfy
+|-- Makefile                      # Atajos para Docker, categorizacion, tests y pg_dump
+|-- pyproject.toml                # Dependencias y extras [ai]/[dashboard]/[orchestration]/[analytics]/[mcp]
+|-- README.md                     # Guia rapida del proyecto y hoja de ruta completada
+|-- inbox/                        # Carpeta local para CSV reales (ignorada por Git)
+|-- data/sample/                  # Dataset sintetico (125) + etiquetado (150 gastos)
+|-- sql/
+|   `-- 01_init_schema.sql        # Esquemas, tablas, indice HNSW y categorias semilla
+|-- dbt/                          # Fase 4: staging, 5 marts analiticos y tests de dbt
+|-- dashboard/
+|   `-- app.py                    # Dashboard Streamlit de 4 pestanas (Fases 2 y 4)
+|-- orchestration/
+|   |-- logic.py                  # Deteccion pura de nuevos CSV para el sensor (Fase 3)
+|   `-- definitions.py            # Assets (incl. dbt build), sensor y schedule (Fases 3 y 4)
+|-- mcp_server/
+|   |-- tools.py                  # 6 herramientas de solo lectura sobre PostgreSQL y marts (Fase 5)
+|   |-- server.py                 # Servidor FastMCP (transporte stdio / sse) (Fase 5)
+|   `-- local_agent.py            # Agente local opcional con Ollama sobre herramientas MCP (Fase 5)
+|-- src/
+|   |-- config.py                 # Configuracion centralizada (pydantic-settings)
+|   |-- ingest/                   # Fase 1: parsers, normalizer, validator, hasher, loader
+|   |-- categorize/               # Fase 2: embedder, decision, clustering, repository, evaluate
+|   |-- notify/                   # Fase 3: templates, channels (SMTP/ntfy), repository, service
+|   `-- stats/                    # Fase 4: prevision a fin de mes, anomalias y lectura de marts
+|-- tests/                        # 51 tests unitarios, aprendizaje, regresion, stats, dbt y MCP
+`-- docs/                         # Documentacion LaTeX/PDF final + evaluation_results.json
+\end{lstlisting}
+
+\paragraph{Protección de datos reales.} El archivo \code{.gitignore} excluye todo el contenido de \code{inbox/} (manteniendo únicamente un \code{.gitkeep} vacío para conservar el directorio), el archivo \code{.env} con credenciales locales, la carpeta \code{backups/} destinada a copias \code{pg\_dump} y los volúmenes locales de PostgreSQL.
+
+% ==============================================================================
+% 3. MODELO DE DATOS EN POSTGRESQL + PGVECTOR
+% ==============================================================================
+\section{Modelo de datos en PostgreSQL 16 + \texttt{pgvector}}
+
+El archivo \code{sql/01\_init\_schema.sql} se monta en el directorio \code{/docker-entrypoint-initdb.d/} del contenedor \code{db}. Así, la primera vez que arranca PostgreSQL se activa automáticamente la extensión \code{vector} y se crean cuatro esquemas separados por responsabilidad:
+
+\begin{itemize}[leftmargin=1.5em]
+    \item \code{raw}: conserva los datos tal como llegan del banco (fuente de verdad inmutable) y la tabla de cuarentena con filas rechazadas.
+    \item \code{app}: alberga las tablas operativas de la aplicación (categorías, comercios, transacciones procesadas, embeddings, cola de revisión, presupuestos y logs).
+    \item \code{staging} y \code{marts}: reservados para las transformaciones analíticas con \code{dbt} que se desarrollarán en la Fase 4.
+\end{itemize}
+
+\begin{table}[h!]
+\centering
+\small
+\begin{tabularx}{\textwidth}{l l X}
+\toprule
+\textbf{Tabla} & \textbf{Esquema} & \textbf{Función principal} \\
+\midrule
+\code{transactions} & \code{raw} & Movimientos brutos del banco con \code{transaction\_hash} único (\code{UNIQUE}) para impedir duplicados. \\
+\code{rejected\_rows} & \code{raw} & Cuarentena de filas corruptas del CSV (\code{raw\_payload} en \code{JSONB} y motivo del error). \\
+\code{ingestion\_runs} & \code{app} & Registro de auditoría de cada ejecución: fichero, filas leídas, insertadas, duplicadas, rechazadas, estado y duración en ms. \\
+\code{categories} & \code{app} & Catálogo de categorías con origen (\code{user} o \code{system}) y 11 categorías semilla iniciales. \\
+\code{merchants} & \code{app} & Comercios normalizados con su categoría confirmada (base para las reglas exactas de Fase 2). \\
+\code{transactions} & \code{app} & Movimientos enriquecidos con comercio, categoría, fuente (\code{rule}, \code{similarity}, \code{manual}), confianza y estado. \\
+\code{embeddings} & \code{app} & Vectores \code{vector(384)} de comercios con índice \code{HNSW} (\code{vector\_cosine\_ops}) para búsqueda de vecinos en \code{pgvector}. \\
+\code{review\_queue} & \code{app} & Cola de revisión humana para gastos dudosos con propuesta de IA y decisión final del usuario. \\
+\code{budgets} & \code{app} & Presupuesto mensual por categoría y umbral de alerta configurable (por defecto 80 \%). \\
+\code{notifications\_log} & \code{app} & Historial de recordatorios mensuales y resúmenes enviados por correo o \code{ntfy}. \\
+\bottomrule
+\end{tabularx}
+\caption{Resumen de las tablas creadas en \code{sql/01\_init\_schema.sql}.}
+\end{table}
+
+% ==============================================================================
+% 4. FUNCIONAMIENTO DEL PIPELINE ETL
+% ==============================================================================
+\section{Funcionamiento paso a paso del pipeline ETL}
+
+El flujo completo implementado en \code{src/ingest/pipeline.py} sigue una secuencia limpia de tres etapas: \textbf{Extracción} $\rightarrow$ \textbf{Transformación inicial} $\rightarrow$ \textbf{Carga idempotente}.
+
+\subsection{Extracción: parsers modulares por banco}
+
+Uno de los riesgos técnicos identificados en la especificación es que cada entidad bancaria exporta sus movimientos en CSV con columnas, separadores o codificaciones diferentes. Para mitigar este riesgo, toda la lectura se ha aislado detrás de la interfaz abstracta \code{BaseBankParser} (\code{src/ingest/parsers/base.py}) y un registro central (\code{PARSER\_REGISTRY}).
+
+En esta fase se ha implementado \code{GenericSpanishBankParser} (\code{generic\_es}), que:
+\begin{enumerate}[leftmargin=1.5em]
+    \item Detecta automáticamente la codificación del archivo (\code{utf-8-sig}, \code{utf-8} o \code{latin-1}) y el delimitador (\code{;} o \code{,}).
+    \item Mapea distintas variantes de cabecera habituales en España (por ejemplo, \emph{Fecha operación} / \emph{F. Valor}, \emph{Concepto} / \emph{Descripción}, \emph{Importe} / \emph{Cantidad} y \emph{Saldo} opcional).
+    \item Lee todas las celdas como texto (\code{dtype=str}) para evitar que \code{pandas} malinterprete formatos europeos antes de pasar por nuestra validación.
+    \item Convierte importes españoles e ingleses a \code{Decimal} exacto (ej. \code{"-1.234,56 €"} $\rightarrow$ \code{Decimal("-1234.56")}), evitando errores de redondeo de punto flotante en datos financieros.
+\end{enumerate}
+
+Añadir un nuevo banco concreto (como BBVA, Santander, CaixaBank o ING) en el futuro solo requiere crear una clase nueva en \code{src/ingest/parsers/} y añadirla al diccionario \code{PARSER\_REGISTRY}.
+
+\subsection{Normalización de descripciones de comercios}
+
+Los bancos ensucian el nombre real del comercio con prefijos operativos, dígitos de tarjeta, fechas o la ciudad del TPV. El módulo \code{src/ingest/normalizer.py} aplica una cadena de transformaciones deterministas: elimina acentos, pasa a minúsculas, retira prefijos bancarios (incluso encadenados como \emph{COMPRA TARJ. APPLE PAY}), borra tarjetas enmascaradas, fechas embebidas, referencias numéricas y sufijos de formas jurídicas o ciudades.
+
+\begin{table}[h!]
+\centering
+\small
+\begin{tabularx}{\textwidth}{X l}
+\toprule
+\textbf{Concepto original del banco} & \textbf{Comercio normalizado} \\
+\midrule
+\code{COMPRA TARJ. 4548****1234 MERCADONA S.A. 14/01/2026 GRANADA} & \code{mercadona} \\
+\code{PAGO CON TARJETA MERCADONA GRANADA REF 938472} & \code{mercadona} \\
+\code{COMPRA TARJ. APPLE PAY LIDL SUPERMERCADOS S.A.U. ES} & \code{lidl supermercados} \\
+\code{RECIBO ENDESA ENERGÍA S.A.U.} & \code{endesa energia} \\
+\code{ADEUDO SEPA ALQUILER VIVIENDA GRANADA} & \code{alquiler vivienda} \\
+\code{BIZUM ENVIADO A CARLOS CENA} & \code{carlos cena} \\
+\bottomrule
+\end{tabularx}
+\caption{Ejemplos reales de normalización verificados en los tests unitarios.}
+\end{table}
+
+\subsection{Validación tolerante a fallos y cuarentena}
+
+Para cumplir el requisito funcional RF3, el módulo \code{src/ingest/validator.py} procesa cada fila de forma aislada mediante Pydantic (\code{ValidatedTransaction}). Se comprueba que la fecha sea válida, que el importe sea numérico y distinto de cero, y que la descripción no esté vacía.
+
+Si una fila viene corrupta, \textbf{no se detiene la carga del resto del fichero}: la excepción se captura, se empaqueta como \code{RejectedRow} junto con el número de línea original y el contenido crudo de la fila, y se persiste en \code{raw.rejected\_rows}. El estado de la ejecución queda marcado como \code{partial\_success} para alertar al usuario sin perder los movimientos válidos.
+
+\subsection{Hash anti-duplicados e idempotencia}
+
+La idempotencia del pipeline se apoya en \code{TransactionHasher} (\code{src/ingest/hasher.py}), que calcula un hash SHA-256 determinista a partir de la tupla canónica:
+\[
+    \text{hash} = \text{SHA-256}\Big(\text{fecha\_ISO} \;\|\; \text{importe\_2dec} \;\|\; \text{descripción\_normalizada} \;\|\; \text{saldo}\Big)
+\]
+
+Un caso sutil muy importante en banca real ocurre cuando un banco \textbf{no exporta la columna de saldo} y el usuario realiza dos pagos idénticos el mismo día en el mismo comercio (por ejemplo, dos cafés de 1,80\,€ en la misma cafetería). Para resolverlo sin romper la idempotencia:
+\begin{itemize}[leftmargin=1.5em]
+    \item Cuando \code{balance} está presente, el saldo posterior ya diferencia ambos pagos automáticamente.
+    \item Cuando \code{balance} es \code{None}, el hasher mantiene un contador por fichero para cada combinación \code{(fecha, importe, comercio)}, generando el sufijo \code{no\_balance\#1}, \code{no\_balance\#2}, etc. Así, los dos cafés del mismo día se insertan ambos correctamente, y si se vuelve a cargar el mismo CSV entero, regeneran exactamente los mismos hashes y PostgreSQL los ignora.
+\end{itemize}
+
+\subsection{Carga transaccional y observabilidad}
+
+El cargador \code{PostgresLoader} (\code{src/ingest/loader.py}) ejecuta toda la escritura de un fichero dentro de una transacción de SQLAlchemy:
+\begin{enumerate}[leftmargin=1.5em]
+    \item Abre un registro en \code{app.ingestion\_runs} con estado \code{running}.
+    \item Inserta las transacciones válidas en \code{raw.transactions} usando \code{ON CONFLICT (transaction\_hash) DO NOTHING RETURNING id}, lo que permite contabilizar con precisión cuántas filas eran nuevas (\code{rows\_accepted}) y cuántas ya existían (\code{rows\_duplicated}).
+    \item Guarda las filas rechazadas en \code{raw.rejected\_rows}.
+    \item Cierra el registro en \code{app.ingestion\_runs} anotando las métricas finales, el estado (\code{success}, \code{partial\_success} o \code{failed}) y el tiempo en milisegundos.
+\end{enumerate}
+
+% ==============================================================================
+% 5. DATOS SINTÉTICOS
+% ==============================================================================
+\section{Generador de datos sintéticos}
+
+El módulo \code{src/ingest/synthetic.py} permite generar extractos bancarios sintéticos en formato español (\code{Fecha operación;Concepto;Importe;Saldo}) de forma 100 \% reproducible mediante semilla fija (\code{--seed 42}).
+
+Con él se ha generado el fichero de ejemplo \code{data/sample/movimientos\_sinteticos\_2026\_01.csv}, que contiene \textbf{125 movimientos} repartidos en 3 meses con:
+\begin{itemize}[leftmargin=1.5em]
+    \item Ingreso mensual de nómina y recibos periódicos de vivienda, telecomunicaciones y electricidad.
+    \item Suscripciones recurrentes (Spotify, Netflix, gimnasio) pensadas para probar la detección de suscripciones en la Fase 4.
+    \item Compras cotidianas variadas (supermercados, cafeterías, transporte, farmacia, ocio, Bizum) con ruido bancario realista y saldo acumulado coherente.
+\end{itemize}
+
+% ==============================================================================
+% 6. CALIDAD, PRUEBAS Y CI
+% ==============================================================================
+\section{Calidad del código, pruebas y CI}
+
+La calidad de esta fase se verifica automáticamente en tres niveles:
+
+\begin{enumerate}[leftmargin=1.5em]
+    \item \textbf{Tests unitarios (26 pruebas superadas):}
+    \begin{itemize}
+        \item \code{tests/test\_normalizer.py}: limpieza de prefijos, tarjetas, fechas, referencias, ciudades, tildes y casos límite.
+        \item \code{tests/test\_hasher.py}: determinismo del hash, sensibilidad a cambios en cualquier campo y manejo de duplicados en el mismo día sin saldo.
+        \item \code{tests/test\_parser\_and\_validator.py}: parseo de números españoles/ingleses, fechas, cuarentena de filas corruptas, detección de columnas obligatorias faltantes y validación del dataset sintético completo.
+        \item \code{tests/test\_pipeline\_integration.py}: prueba de idempotencia completa del pipeline en memoria (al cargar dos veces el mismo CSV, la segunda pasada inserta 0 filas y detecta todos los duplicados).
+    \end{itemize}
+    \item \textbf{Test de integración real con PostgreSQL:} marcado con \code{@pytest.mark.integration}, ejecuta el pipeline contra una instancia real de PostgreSQL 16 + \code{pgvector} verificando \code{raw.transactions}, \code{raw.rejected\_rows} y \code{app.ingestion\_runs}.
+    \item \textbf{Integración continua (\code{.github/workflows/ci.yml}):} en cada \emph{push} o \emph{pull request} levanta un servicio \code{pgvector/pgvector:pg16}, instala el paquete, comprueba estilo y lint con \code{ruff}, aplica \code{sql/01\_init\_schema.sql} y ejecuta toda la suite de \code{pytest} (incluyendo la integración real).
+\end{enumerate}
+
+% ==============================================================================
+% 7. GUÍA DE EJECUCIÓN
+% ==============================================================================
+\section{Guía práctica de ejecución}
+
+\subsection{Con Docker Compose (opción recomendada)}
+
+Basta con ejecutar en la raíz del proyecto:
+\begin{lstlisting}[language=bash]
+docker compose up --build
+\end{lstlisting}
+Esto levanta PostgreSQL 16 con \code{pgvector}, aplica automáticamente el esquema SQL y lanza el servicio \code{pipeline} sobre \code{data/sample/}, cargando los 125 movimientos sintéticos. Si se vuelve a ejecutar:
+\begin{lstlisting}[language=bash]
+docker compose up pipeline
+\end{lstlisting}
+se comprobará en los logs que \code{insertadas=0, duplicadas=125}, demostrando la idempotencia del sistema.
+
+\subsection{En entorno local Python}
+
+\begin{lstlisting}[language=bash]
+# Activar entorno virtual (PowerShell en Windows)
+.venv\Scripts\Activate.ps1
+
+# Comprobar estilo y ejecutar tests
+ruff check src tests
+ruff format --check src tests
+pytest
+
+# Ejecutar la ingesta manual sobre una carpeta concreta
+python -m src.ingest.cli --dir data/sample --parser generic_es
+\end{lstlisting}
+
+% ==============================================================================
+% 8. FASE 2: CATEGORIZACIÓN AUTOMÁTICA CON IA
+% ==============================================================================
+\section{Fase 2: Categorización automática con IA y cola de revisión}
+
+Sobre la base de datos y el pipeline ETL de la Fase 1, en la \textbf{Fase 2} se ha construido el motor de categorización inteligente 100 \% local (\code{src/categorize/}), el dashboard interactivo en Streamlit (\code{dashboard/app.py}) y la evaluación reproducible de calidad.
+
+\subsection{Generación de embeddings en local}
+
+El módulo \code{src/categorize/embedder.py} define una interfaz común (\code{BaseEmbedder}) con dos implementaciones de 384 dimensiones normalizadas en norma $L_2$:
+\begin{itemize}[leftmargin=1.5em]
+    \item \code{SentenceTransformerEmbedder}: ejecuta en CPU el modelo multilingüe \code{paraphrase-multilingual-} \code{MiniLM-L12-v2} de \code{sentence-transformers}. Se carga de forma perezosa (\emph{lazy loading}) para no consumir memoria RAM hasta que se solicita realmente un vector.
+    \item \code{CharNgramHashEmbedder}: motor determinista ligero basado en palabras completas, prefijos y $n$-gramas de caracteres (3 y 4 letras) proyectados con \emph{feature hashing} a 384 dimensiones. Permite ejecutar toda la suite de tests y el CI en menos de 2 segundos sin descargar modelos pesados.
+\end{itemize}
+
+\subsection{Algoritmo híbrido: reglas exactas, vecinos en \texttt{pgvector} y umbrales}
+
+El servicio \code{CategorizationService} (\code{src/categorize/service.py}) procesa cada movimiento nuevo de \code{raw.transactions} aplicando cuatro pasos ordenados:
+
+\begin{enumerate}[leftmargin=1.5em]
+    \item \textbf{Regla exacta (\code{app.merchants}):} si el comercio normalizado ya fue confirmado previamente por el usuario (\code{is\_confirmed = TRUE}), se le asigna directamente su categoría con \code{category\_source = 'rule'} y \code{confidence = 1,0}.
+    \item \textbf{Búsqueda de $k=5$ vecinos en \code{pgvector}:} si el comercio es nuevo, se calcula su embedding, se almacena en \code{app.embeddings} y se consultan en PostgreSQL los 5 comercios ya confirmados más cercanos aprovechando el índice \code{HNSW} y el operador de distancia coseno (\code{\string<=\string>}):
+    \[
+        \text{similitud\_coseno}(u, v) = 1 - d_{\cos}(u, v)
+    \]
+    \item \textbf{Voto ponderado y decisión por umbrales (\code{src/categorize/decision.py}):} la categoría candidata se elige sumando la similitud de cada vecino por categoría (voto ponderado). Con la similitud máxima observada se decide sin inventar jamás:
+    \begin{itemize}
+        \item \textbf{Similitud $\ge 0{,}85$:} asignación automática (\code{status = 'categorized'}, \code{category\_source = 'similarity'}).
+        \item \textbf{Entre $0{,}65$ y $0{,}85$:} pasa a \code{app.review\_queue} como pendiente con la categoría propuesta para que el usuario la confirme o corrija.
+        \item \textbf{Menor que $0{,}65$ (o sin vecinos):} pasa a \code{app.review\_queue} como pendiente y sugiere crear una categoría nueva a partir del nombre limpio del comercio (\code{suggest\_new\_category\_name}).
+    \end{itemize}
+    \item \textbf{Agrupación de pendientes (\code{src/categorize/clustering.py}):} los gastos pendientes con similitud coseno $\ge 0{,}80$ entre sí se agrupan mediante componentes conexas (\emph{Union-Find}) asignándoles un mismo \code{cluster\_id}. Así el usuario puede resolver varios comercios parecidos con un solo clic.
+\end{enumerate}
+
+\subsection{Aprendizaje continuo y dashboard en Streamlit}
+
+El dashboard \code{dashboard/app.py} (desplegado en el puerto \code{8501} como servicio \code{dashboard} en \code{docker-compose.yml}) ofrece una interfaz clara sobre \code{app.review\_queue}:
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{KPIs de estado:} movimientos totales, categorizados, cobertura porcentual, pendientes y desglose entre regla exacta, similitud IA y correcciones manuales.
+    \item \textbf{Botón de categorización bajo demanda:} lanza \code{CategorizationService} directamente desde la barra lateral.
+    \item \textbf{Resolución en lote por clúster:} para cada pendiente el usuario puede \emph{Confirmar} la propuesta, \emph{Corregir} eligiendo otra categoría del catálogo o \emph{Crear una categoría nueva}, con la opción de aplicar la decisión a todo el grupo (\code{cluster\_id}).
+    \item \textbf{Realimentación inmediata (RF7):} al guardar cualquier decisión, \code{resolve\_review\_item} marca \code{is\_confirmed = TRUE} en \code{app.merchants}. A partir de ese instante el comercio actúa como regla exacta y como nuevo vecino vectorial en \code{pgvector} para futuros movimientos.
+\end{itemize}
+
+\subsection{Conjunto etiquetado, evaluación y test de regresión}
+
+Siguiendo la Sección 8.3 de la especificación, se ha creado un conjunto etiquetado reproducible de \textbf{150 movimientos} (\code{data/sample/labeled\_transactions.csv} generado por \code{src/categorize/dataset.py}) repartidos en las 11 categorías base.
+
+El script \code{src/categorize/evaluate.py} particiona el conjunto de forma estratificada (50 \% histórico confirmado / 50 \% movimientos nuevos), barre umbrales de $0{,}55$ a $0{,}95$ para maximizar la cobertura manteniendo una precisión automática $\ge 95$ \%, y guarda el informe en \code{docs/evaluation\_results.json}.
+
+\begin{table}[!ht]
+\centering
+\small
+\begin{tabular}{l r}
+\toprule
+\textbf{Métrica evaluada (\code{char-ngram-hash-384})} & \textbf{Resultado} \\
+\midrule
+Tamaño del conjunto etiquetado & 150 movimientos \\
+Precisión en asignaciones automáticas (objetivo $\ge 95$ \%) & \textbf{97,62 \%} \\
+Cobertura automática (regla exacta + similitud) & \textbf{56,00 \%} \\
+Movimientos enviados a cola de revisión & \textbf{44,00 \%} \\
+\bottomrule
+\end{tabular}
+\caption{Resultados reproducibles registrados en \code{docs/evaluation\_results.json}.}
+\end{table}
+
+Además, \code{tests/test\_categorizer.py} incorpora 9 pruebas nuevas (elevando la suite a \textbf{35 tests aprobados}): verificación de las tres bandas de umbrales, voto ponderado, clustering, ciclo completo de aprendizaje tras corrección manual y \textbf{test de regresión} que falla automáticamente si la precisión del clasificador cae por debajo del 95 \%.
+
+% ==============================================================================
+% 9. FASE 3: ORQUESTACIÓN CON DAGSTER Y AVISOS MENSUALES
+% ==============================================================================
+\section{Fase 3: Orquestación con Dagster y notificaciones automáticas}
+
+Con el pipeline ETL y la categorización ya operativos, la \textbf{Fase 3} automatiza todo el ciclo mensual para que el usuario no tenga que acordarse de lanzar comandos manualmente ni olvidar la descarga del extracto bancario cada mes.
+
+\subsection{Orquestación basada en assets con Dagster (\texttt{orchestration/})}
+
+El archivo \code{orchestration/definitions.py} define un grafo declarativo de cuatro \emph{assets} encadenados con política de reintentos (\code{RetryPolicy(max\_retries=2, delay=10)}) ante fallos temporales:
+
+\begin{enumerate}[leftmargin=1.5em]
+    \item \code{raw\_transactions\_ingested}: ejecuta \code{ingest\_directory} sobre \code{inbox/}, cargando movimientos nuevos en \code{raw.transactions} y registrando cada ejecución en \code{app.ingestion\_runs}.
+    \item \code{categorized\_transactions}: depende del paso anterior y ejecuta \code{CategorizationService} para aplicar reglas exactas, generar embeddings en \code{pgvector} y agrupar pendientes.
+    \item \code{analytics\_marts}: depende de la categorización y deja preparado el gancho donde en la Fase 4 se invocará \code{dbt build}.
+    \item \code{monthly\_summary\_notification}: tras completarse la carga correctamente, genera y envía el resumen financiero mensual.
+\end{enumerate}
+
+\subsection{Sensor automático sobre \texttt{inbox/}}
+
+El sensor \code{inbox\_csv\_sensor} evalúa la carpeta \code{inbox/} cada 30 segundos apoyándose en la función pura \code{scan\_inbox\_for\_new\_csvs} (\code{orchestration/logic.py}). Para cada archivo \code{.csv} calcula una firma \code{(mtime\_ns, size)} y la guarda en el cursor JSON de Dagster:
+\begin{itemize}[leftmargin=1.5em]
+    \item Ignora ficheros que no sean CSV (como \code{.gitkeep}).
+    \item Dispara \code{full\_pipeline\_job} automáticamente en cuanto aparece un extracto nuevo o modificado.
+    \item No vuelve a lanzar el pipeline si el fichero no ha cambiado, evitando ejecuciones redundantes.
+\end{itemize}
+
+\subsection{Schedule mensual condicional y canales de aviso (\texttt{src/notify/})}
+
+El \emph{schedule} \code{monthly\_reminder\_schedule} está programado con la expresión cron \code{0 9 1,3,7 * *} en zona horaria \code{Europe/Madrid} (día 1 de cada mes a las 09:00, con reintentos los días 3 y 7). Su funcionamiento cumple estrictamente el requisito RF9 y los criterios de aceptación:
+
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Comprobación previa (\code{NotificationService}):} antes de enviar nada, consulta en \code{raw.transactions} si ya existen movimientos del mes anterior. Si ya están cargados, \textbf{no envía ningún aviso}.
+    \item \textbf{Recordatorios adaptativos (\code{src/notify/templates.py}):} si faltan datos, redacta un aviso en texto plano y HTML indicando el mes pendiente (distinguiendo el primer aviso del día 1 de los recordatorios de los días 3 y 7).
+    \item \textbf{Resumen mensual tras carga (RF10):} incluye gasto total, ingresos, balance neto, variación porcentual respecto al mes anterior, desglose por categorías, gastos pendientes en cola de revisión y posibles suscripciones nuevas.
+    \item \textbf{Canales y seguridad (\code{src/notify/channels.py}):} el canal principal es \code{EmailNotifier} por SMTP con contraseña de aplicación (leída siempre desde variables de entorno, nunca del repositorio) y soporte \code{NOTIFY\_DRY\_RUN=true} para pruebas locales sin envíos reales. Opcionalmente se añade \code{NtfyNotifier} para notificaciones push autoalojadas mediante el perfil \code{ntfy} de Docker Compose.
+    \item \textbf{Observabilidad:} cada intento de envío (\code{sent} o \code{failed}) queda registrado en \code{app.notifications\_log}.
+\end{itemize}
+
+\subsection{Despliegue en Docker y verificación de la Fase 3}
+
+Se ha añadido \code{Dockerfile.dagster} y el servicio \code{dagster} en \code{docker-compose.yml} (UI de Dagster en el puerto \code{3000} junto al daemon de sensores y schedules), además del servicio opcional \code{ntfy} (perfil \code{--profile ntfy}, puerto \code{8085}).
+
+La suite \code{tests/test\_notify\_and\_orchestration.py} suma 8 nuevas pruebas unitarias (elevando el total a \textbf{43 tests aprobados} y 0 errores de \code{ruff}): cambio de año enero$\rightarrow$diciembre, plantillas de recordatorio y resumen, supresión del aviso cuando ya existen datos del mes anterior, envío y registro cuando faltan datos, modo \code{dry\_run} y detección de nuevos/modificados CSV en el sensor de \code{inbox/}.
+
+% ==============================================================================
+% 10. FASE 4: ESTADÍSTICAS CON DBT, PREVISIÓN Y DASHBOARD ANALÍTICO
+% ==============================================================================
+\section{Fase 4: Estadísticas con dbt, previsión y dashboard analítico}
+
+La \textbf{Fase 4} completa la capa ELT transformando los datos categorizados en tablas analíticas listas para el consumo diario, implementadas en SQL declarativo mediante \code{dbt-postgres} y complementadas con modelos estadísticos de previsión en Python (\code{src/stats/}).
+
+\subsection{Proyecto \texttt{dbt-postgres} (\texttt{dbt/}): capas \texttt{staging} y \texttt{marts}}
+
+El proyecto \code{dbt/dbt\_project.yml} y su perfil \code{dbt/profiles.yml} (con credenciales leídas únicamente mediante \code{env\_var}) materializan las vistas intermedias en el esquema \code{staging} y las tablas finales en \code{marts}, apoyándose en la macro \code{generate\_schema\_name.sql} para respetar exactamente los nombres de esquema definidos en la arquitectura.
+
+\begin{table}[!ht]
+\centering
+\small
+\begin{tabularx}{\textwidth}{l l X}
+\toprule
+\textbf{Modelo dbt} & \textbf{Capa} & \textbf{Cálculo analítico implementado} \\
+\midrule
+\code{stg\_transactions} & \code{staging} & Une \code{raw.transactions} con comercios y categorías; añade mes, día de la semana y época del curso (\code{examenes}, \code{vacaciones}, \code{lectivo}). \\
+\code{mart\_monthly\_category\_spend} & \code{marts} & Gasto mensual por categoría con comparativa intermensual (\code{LAG}) y desviación respecto a la media histórica. \\
+\code{mart\_subscriptions} & \code{marts} & Suscripciones recurrentes: $\ge 2$ cargos del mismo comercio, intervalo medio de 25--35 días y desviación relativa del importe $\le 10$ \%. \\
+\code{mart\_anomalies} & \code{marts} & Gastos atípicos por categoría combinando \emph{z-score} ($\ge 2{,}0$) y rango intercuartílico ($x > Q_3 + 1{,}5 \cdot \text{IQR}$). \\
+\code{mart\_budget\_status} & \code{marts} & Cruza \code{app.budgets} con el gasto mensual real, generando estados \code{ok}, \code{warning} y \code{exceeded}. \\
+\code{mart\_spending\_patterns} & \code{marts} & Patrones de gasto por día de la semana y época del curso académico. \\
+\bottomrule
+\end{tabularx}
+\caption{Modelos implementados en \code{dbt/models/} con tests automáticos (\code{unique}, \code{not\_null}, \code{accepted\_values}).}
+\end{table}
+
+\subsection{Previsión de gasto a fin de mes (\texttt{src/stats/forecast.py})}
+
+El módulo \code{src/stats/forecast.py} resuelve el cálculo de previsión de cierre de mes evitando el sesgo clásico de los primeros días del mes (cuando ya se ha pagado el alquiler pero apenas han pasado 3 días):
+\begin{enumerate}[leftmargin=1.5em]
+    \item \textbf{Modelo simple:} proyección lineal a ritmo diario actual (\code{spent / day * days\_in\_month}).
+    \item \textbf{Modelo ponderado con histórico:} combina el ritmo actual (peso \code{progress = day / days\_in\_month}) con la media de meses anteriores (peso \code{1 - progress}).
+    \item \textbf{Series temporales (suavizado exponencial):} cuando existen varios meses de histórico, ajusta \code{SimpleExpSmoothing} (\code{statsmodels}, con respaldo matemático equivalente en \code{numpy}) para ponderar más los meses recientes y lo combina con el avance del mes en curso.
+\end{enumerate}
+
+\subsection{Dashboard completo en Streamlit, Docker, Dagster y CI}
+
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Dashboard ampliado (\code{dashboard/app.py}):} reorganizado en 4 pestañas (\emph{Resumen y previsión}, \emph{Cola de revisión}, \emph{Suscripciones y anomalías} y \emph{Presupuestos y patrones}) que leen directamente de \code{marts.*} mediante \code{AnalyticsRepository} (\code{src/stats/repository.py}) y permiten crear o actualizar presupuestos en \code{app.budgets}.
+    \item \textbf{Contenedor \code{dbt} y Dagster:} se ha añadido \code{Dockerfile.dbt} y el servicio \code{dbt} en \code{docker-compose.yml}, y el asset \code{analytics\_marts} en \code{orchestration/definitions.py} ejecuta \code{dbt build}.
+    \item \textbf{CI y pruebas:} \code{.github/workflows/ci.yml} ahora compila y ejecuta \code{dbt compile} y \code{dbt build} en cada \emph{push}. Además, \code{tests/test\_stats\_and\_dbt.py} añade 5 pruebas nuevas (total: \textbf{48 tests aprobados} y 0 errores de \code{ruff}).
+\end{itemize}
+
+% ==============================================================================
+% 11. FASE 5: SERVIDOR MCP, AGENTE LOCAL OPCIONAL Y CIERRE DEL PROYECTO
+% ==============================================================================
+\section{Fase 5: Servidor MCP, agente local y cierre del proyecto}
+
+La \textbf{Fase 5} culmina la plataforma exponiendo todos los datos procesados y marts analíticos a través del protocolo estándar \textbf{MCP (Model Context Protocol)}, de forma que cualquier asistente compatible (como Claude Code o Cursor) pueda consultar las finanzas personales en local con total seguridad.
+
+\subsection{Servidor MCP de solo lectura (\texttt{mcp\_server/})}
+
+Implementado con el SDK oficial de Python (\code{FastMCP} en \code{mcp\_server/server.py}) y respaldado por la capa de consultas \code{MCPFinanceTools} (\code{mcp\_server/tools.py}). Funciona \textbf{sin modelo de lenguaje propio} y expone seis herramientas estrictamente de solo lectura:
+
+\begin{table}[!ht]
+\centering
+\small
+\begin{tabularx}{\textwidth}{l X}
+\toprule
+\textbf{Herramienta MCP} & \textbf{Información devuelta en JSON estructurado} \\
+\midrule
+\code{get\_spend\_by\_category} & Gasto total y desglose por categoría entre dos fechas (\code{start\_date}, \code{end\_date}). \\
+\code{get\_recent\_transactions} & Últimos movimientos (1--100), opcionalmente filtrados por categoría. \\
+\code{get\_detected\_subscriptions} & Suscripciones mensuales de \code{mart\_subscriptions} y coste anual estimado. \\
+\code{get\_pending\_reviews} & Gastos pendientes en \code{app.review\_queue} con propuesta de IA y similitud. \\
+\code{get\_last\_ingestion\_status} & Métricas y estado de la última carga registrada en \code{app.ingestion\_runs}. \\
+\code{get\_anomalies\_and\_budgets} & Alertas de gastos anómalos (\code{mart\_anomalies}) y presupuestos (\code{mart\_budget\_status}). \\
+\bottomrule
+\end{tabularx}
+\caption{Herramientas expuestas por el servidor MCP local (\code{mcp\_server/server.py}).}
+\end{table}
+
+El servidor soporta transporte \code{stdio} (para clientes locales como Claude Code mediante \code{python -m mcp\_server.server}) y transporte \code{sse} en el servicio \code{mcp} de \code{docker-compose.yml} (puerto \code{8000}, construido con \code{Dockerfile.mcp}).
+
+\subsection{Agente local opcional con Ollama (\texttt{mcp\_server/local\_agent.py})}
+
+Siguiendo la Sección 11.3, se incluye un agente ligero 100 \% local que responde preguntas en lenguaje natural en español (\emph{«¿cuánto he gastado este mes?»}, \emph{«¿qué suscripciones tengo?»}):
+\begin{enumerate}[leftmargin=1.5em]
+    \item \code{select\_tool\_for\_question} selecciona la herramienta MCP adecuada y prepara sus parámetros.
+    \item Ejecuta la consulta real contra PostgreSQL y obtiene los datos exactos en JSON.
+    \item Con \code{--ollama}, envía únicamente ese contexto estructurado a un modelo local en Ollama (\code{http://localhost:11434/api/chat}, p.\,ej. \code{llama3.2:3b}) para redactar una respuesta natural fiel a los datos; sin \code{--ollama}, devuelve el resultado estructurado directamente sin consumir RAM extra.
+\end{enumerate}
+
+\subsection{Verificación global y criterios de aceptación (Sección 16)}
+
+\begin{table}[!ht]
+\centering
+\small
+\begin{tabularx}{\textwidth}{X l}
+\toprule
+\textbf{Criterio de aceptación de la especificación técnica} & \textbf{Estado} \\
+\midrule
+\code{docker compose up} levanta todo el sistema desde cero con datos sintéticos. & Cumplido \\
+Cargar dos veces el mismo fichero no genera duplicados (hash SHA-256 + \code{ON CONFLICT}). & Cumplido \\
+Precisión automática $\ge 95$ \% sobre conjunto etiquetado (medida: \textbf{97,62 \%}). & Cumplido \\
+Una corrección manual se refleja en las siguientes categorizaciones (aprendizaje RF7). & Cumplido \\
+El aviso mensual se envía solo si faltan datos y el resumen tras cada carga. & Cumplido \\
+CI en GitHub Actions pasa (\code{ruff}, \code{pytest} con \textbf{51 tests} y \code{dbt compile/build}). & Cumplido \\
+El repositorio no contiene ningún dato personal real (\code{inbox/} y \code{.env} ignorados). & Cumplido \\
+\bottomrule
+\end{tabularx}
+\caption{Resumen final de verificación de criterios de aceptación del proyecto.}
+\end{table}
+
+Con estas cinco fases cerradas, la plataforma queda completamente operativa tanto para uso diario en local como para presentarse como proyecto completo de portfolio en Ingeniería del Dato e Inteligencia Artificial.
+
+\end{document}
