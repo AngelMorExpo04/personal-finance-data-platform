@@ -1,6 +1,6 @@
 # Gestor de Gastos Personales con Categorización por IA
 
-Plataforma de datos de finanzas personales **100 % local**, pensada tanto para uso diario real como para portfolio de Ingeniería del Dato e Inteligencia Artificial. Ningún dato bancario sale del equipo ni depende de APIs de terceros.
+Plataforma de datos de finanzas personales **100 % local**, pensada tanto para uso diario real. Ningún dato bancario sale del equipo ni depende de APIs de terceros.
 
 > **Estado actual:** **Proyecto completo (Fases 1 a 5 finalizadas)** — Pipeline ETL, PostgreSQL 16 + `pgvector`, categorización local con embeddings y vecinos, orquestación con Dagster + avisos, modelos analíticos `dbt` con tests, previsión a fin de mes, dashboard en Streamlit, servidor MCP + agente local opcional con Ollama, 51 tests unitarios + integración, CI y documentación técnica en LaTeX/PDF.
 
