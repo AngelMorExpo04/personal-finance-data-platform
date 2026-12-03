@@ -56,3 +56,6 @@ htmlcov/
 Thumbs.db
 .vscode/
 .idea/
+
+# Borrador interno de especificación (no publicar en GitHub)
+docs/Especificaci*.pdf
